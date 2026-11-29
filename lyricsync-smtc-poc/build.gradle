@@ -1,0 +1,49 @@
+plugins {
+	id 'application'
+}
+
+group = 'com.lyricsync'
+version = '0.1.0'
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'net.java.dev.jna:jna:5.17.0'
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+application {
+	mainClass = 'com.lyricsync.smtc.SmtcPoc'
+	applicationDefaultJvmArgs = []
+}
+
+def nativeOut = layout.projectDirectory.dir('native/out')
+
+tasks.register('compileNative', Exec) {
+	group = 'build'
+	description = 'Build smtc_bridge.dll with VS 2022 + Windows SDK cppwinrt'
+	workingDir = layout.projectDirectory.dir('native')
+	commandLine 'powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'build.ps1'
+	inputs.file('native/smtc_bridge.cpp')
+	inputs.file('native/build.ps1')
+	outputs.file(nativeOut.file('smtc_bridge.dll'))
+}
+
+tasks.named('run', JavaExec) {
+	dependsOn('compileNative')
+	workingDir = layout.projectDirectory
+	args = [nativeOut.asFile.absolutePath]
+	systemProperty 'jna.encoding', 'UTF-8'
+	jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+tasks.named('build') {
+	dependsOn('compileNative')
+}
